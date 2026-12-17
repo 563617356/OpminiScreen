@@ -1,0 +1,114 @@
+name: Build Opmini screen (DLNA, unsigned IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The MFi accessory identity is private material. Keep it in an Actions secret
+      # (base64 of a .tar.gz containing certificate.p7b, leaf.cer and private.x963)
+      # instead of committing it to this public repository.
+      - name: Stage MFi identity (optional)
+        env:
+          MFI_IDENTITY_B64: ${{ secrets.MFI_IDENTITY_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MFI_IDENTITY_B64:-}" ]; then
+            echo "No MFI_IDENTITY_B64 secret configured; building without bundled MFi identity."
+            exit 0
+          fi
+          mkdir -p App/BundledIdentity
+          python3 - <<'PY'
+          import base64, io, os, tarfile
+          raw = base64.b64decode(os.environ['MFI_IDENTITY_B64'], validate=True)
+          expected = {'certificate.p7b', 'leaf.cer', 'private.x963'}
+          with tarfile.open(fileobj=io.BytesIO(raw), mode='r:gz') as archive:
+              members = archive.getmembers()
+              if {member.name for member in members} != expected:
+                  raise SystemExit('MFi identity archive must contain exactly the three identity files')
+              if any(not member.isfile() or member.size == 0 or member.size > 65536 for member in members):
+                  raise SystemExit('Invalid MFi identity file in archive')
+              archive.extractall('App/BundledIdentity', filter='data')
+          PY
+          ls -l App/BundledIdentity
+
+      - name: Resolve version from Info.plist
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c 'import plistlib; print(plistlib.load(open("App/Info.plist", "rb"))["CFBundleShortVersionString"])')
+          BUILD=$(python3 -c 'import plistlib; print(plistlib.load(open("App/Info.plist", "rb"))["CFBundleVersion"])')
+          if [ -f App/BundledIdentity/private.x963 ]; then
+            SUFFIX='-mfi'
+          else
+            SUFFIX=''
+          fi
+          NAME="OpminiScreen-${VERSION}-dlna${SUFFIX}-unsigned.ipa"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build=${BUILD}" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=OpminiScreen-${VERSION}-b${BUILD}-dlna${SUFFIX}-unsigned" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Xcode project
+        env:
+          TDS_BUNDLE_IDENTIFIER: com.opminiscreen
+          TDS_DEVELOPMENT_TEAM: ''
+        run: python3 Tools/generate_project.py
+
+      - name: Build unsigned arm64 IPA
+        run: |
+          set -euo pipefail
+          xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY='' \
+            PRODUCT_BUNDLE_IDENTIFIER=com.opminiscreen \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP='build/ios/Build/Products/Release-iphoneos/TDSCarKit.app'
+          test -d "$APP"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa
+          zip -qry "../${{ steps.version.outputs.ipa_name }}" Payload
+          ls -lh "../${{ steps.version.outputs.ipa_name }}"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.artifact_name }}
+          path: build/${{ steps.version.outputs.ipa_name }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach IPA to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/${{ steps.version.outputs.ipa_name }}
+          generate_release_notes: true
