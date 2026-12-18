@@ -39,7 +39,7 @@
 		<true/>
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>CarWithin 使用蓝牙连接 CarPlay 设备、配对所选九号车辆并开启仪表导航，以及读取已选 ANT BMS 的电池状态。</string>
+	<string>Opmini screen 使用蓝牙连接 CarPlay 设备、配对所选九号车辆并开启仪表导航，以及读取已选 ANT BMS 的电池状态。</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_airplay._tcp</string>
@@ -48,13 +48,13 @@
 		<string>_EasyConn._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>CarWithin 使用相机读取仪表的配对二维码。</string>
+	<string>Opmini screen 使用相机读取仪表的配对二维码。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Opmini screen 需要访问本地网络，以接收 CarPlay 画面并投送到局域网内的 DLNA/UPnP 显示设备。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>CarWithin 仅使用定位权限读取当前 Wi-Fi 名称，不会收集位置坐标。</string>
+	<string>Opmini screen 仅使用定位权限读取当前 Wi-Fi 名称，不会收集位置坐标。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>CarWithin 需要使用麦克风，将 Siri 和通话语音传回 iPhone。</string>
+	<string>Opmini screen 需要使用麦克风，将 Siri 和通话语音传回 iPhone。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>仅在你选择保存收款码时，将图片添加到相册，不读取相册内容。</string>
 	<key>NSSupportsLiveActivities</key>

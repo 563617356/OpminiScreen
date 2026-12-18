@@ -175,7 +175,7 @@ final class DLNAController {
                 "MAN: \"ssdp:discover\"\r\n" +
                 "MX: 2\r\n" +
                 "ST: \(searchTarget)\r\n" +
-                "USER-AGENT: CarWithin/1.0 UPnP/1.1\r\n\r\n"
+                "USER-AGENT: OpminiScreen/1.0 UPnP/1.1\r\n\r\n"
             let bytes = Array(request.utf8)
             for _ in 0..<2 {
                 _ = bytes.withUnsafeBytes { raw in
@@ -226,7 +226,7 @@ final class DLNAController {
 
     private func fetchDescription(location: URL, usn: String, completion: @escaping (DLNARenderer?) -> Void) {
         var request = URLRequest(url: location, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
-        request.setValue("CarWithin/1.0 UPnP/1.1", forHTTPHeaderField: "USER-AGENT")
+        request.setValue("OpminiScreen/1.0 UPnP/1.1", forHTTPHeaderField: "USER-AGENT")
         URLSession.shared.dataTask(with: request) { data, _, error in
             guard let data, error == nil else { completion(nil); return }
             let parser = DescriptionParser(base: location)
@@ -392,7 +392,7 @@ final class DLNAController {
         currentStreamURL = streamURL
         state(CWL("DLNA：正在向 {1} 发送直播地址…", [renderer.name]))
         let metadata = """
-        <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="carwithin-live" parentID="-1" restricted="1"><dc:title>CarWithin Live</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:video/mp4:*">\(escape(streamURL.absoluteString))</res></item></DIDL-Lite>
+        <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="carwithin-live" parentID="-1" restricted="1"><dc:title>Opmini screen Live</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:video/mp4:*">\(escape(streamURL.absoluteString))</res></item></DIDL-Lite>
         """
         let arguments = "<InstanceID>0</InstanceID><CurrentURI>\(escape(streamURL.absoluteString))</CurrentURI>" +
             "<CurrentURIMetaData>\(escape(metadata))</CurrentURIMetaData>"
@@ -475,7 +475,7 @@ final class DLNAController {
         request.httpMethod = "POST"
         request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
         request.setValue("\"urn:schemas-upnp-org:service:\(service):1#\(action)\"", forHTTPHeaderField: "SOAPACTION")
-        request.setValue("CarWithin/1.0 UPnP/1.1", forHTTPHeaderField: "USER-AGENT")
+        request.setValue("OpminiScreen/1.0 UPnP/1.1", forHTTPHeaderField: "USER-AGENT")
         request.httpBody = """
         <?xml version="1.0" encoding="utf-8"?>
         <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:\(action) xmlns:u="urn:schemas-upnp-org:service:\(service):1">\(arguments)</u:\(action)></s:Body></s:Envelope>
