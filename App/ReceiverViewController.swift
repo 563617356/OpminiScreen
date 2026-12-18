@@ -534,7 +534,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     #endif
 
     func handleProjectionURL(_ url: URL) {
-        guard url.scheme?.lowercased() == "carwithin",
+        guard url.scheme?.lowercased() == "opmini",
               url.path.isEmpty, url.query == nil, url.fragment == nil,
               url.user == nil, url.password == nil, url.port == nil else { return }
         switch url.host?.lowercased() {
