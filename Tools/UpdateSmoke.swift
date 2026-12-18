@@ -19,15 +19,15 @@ final class UpdateStub: URLProtocol {
 @main
 struct UpdateSmoke {
     static func main() async throws {
-        let base = "https://github.com/xmz28/CarWithin/releases/download/v1.0.1/"
-        let api = "https://api.github.com/repos/xmz28/CarWithin/releases/latest"
+        let base = "https://github.com/563617356/OpminiScreen/releases/download/v1.0.1/"
+        let api = "https://api.github.com/repos/563617356/OpminiScreen/releases/latest"
         let checksum = String(repeating: "a", count: 64)
-        var manifest: [String: Any] = ["schemaVersion": 1, "product": "CarWithin", "platform": "ios",
+        var manifest: [String: Any] = ["schemaVersion": 1, "product": "OpminiScreen", "platform": "ios",
             "version": "1.0.1", "build": 13, "minimumOSVersion": "16.4", "releaseTag": "v1.0.1",
-            "ipaName": "CarWithin.ipa", "size": 100, "sha256": checksum, "notes": "Short summary"]
+            "ipaName": "OpminiScreen.ipa", "size": 100, "sha256": checksum, "notes": "Short summary"]
         var release: [String: Any] = ["id": 1, "tag_name": "v1.0.1", "body": "Full release notes",
             "draft": false, "prerelease": false, "assets": [
-                ["id": 2, "name": "CarWithin.ipa", "size": 100, "browser_download_url": base + "CarWithin.ipa"],
+                ["id": 2, "name": "OpminiScreen.ipa", "size": 100, "browser_download_url": base + "OpminiScreen.ipa"],
                 ["id": 3, "name": "ios-update.json", "size": 800, "browser_download_url": base + "ios-update.json"]]]
         func publish() throws {
             UpdateStub.responses[api] = (200, try JSONSerialization.data(withJSONObject: release))
@@ -54,7 +54,7 @@ struct UpdateSmoke {
         try publish()
         UpdateStub.requests.removeAll()
         _ = try await service.latest()
-        let suite = "CarWithin.UpdateSmoke." + UUID().uuidString
+        let suite = "OpminiScreen.UpdateSmoke." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let policy = AppUpdatePolicy(defaults: defaults)
@@ -62,8 +62,8 @@ struct UpdateSmoke {
         assert(!policy.shouldOffer(latest, installedBuild: 13))
         assert(!policy.shouldOffer(latest, installedBuild: 14))
         var lowerVersion = latest
-        lowerVersion.update = IOSUpdateMetadata(schemaVersion: 1, product: "CarWithin", platform: "ios", version: "0.1.0",
-            build: 14, minimumOSVersion: "16.4", releaseTag: "v0.1.0", ipaName: "CarWithin.ipa", size: 100, sha256: checksum, notes: "Test")
+        lowerVersion.update = IOSUpdateMetadata(schemaVersion: 1, product: "OpminiScreen", platform: "ios", version: "0.1.0",
+            build: 14, minimumOSVersion: "16.4", releaseTag: "v0.1.0", ipaName: "OpminiScreen.ipa", size: 100, sha256: checksum, notes: "Test")
         assert(policy.shouldOffer(lowerVersion, installedBuild: 13), "Only build controls ordering")
         policy.ignore(latest)
         assert(!policy.shouldOffer(latest, installedBuild: 12))
@@ -79,12 +79,12 @@ struct UpdateSmoke {
         try publish()
         do { _ = try await service.latest(); fatalError("Foreign product accepted") }
         catch ReleaseError.invalid {}
-        manifest["product"] = "CarWithin"
+        manifest["product"] = "OpminiScreen"
         manifest["size"] = 101
         try publish()
         do { _ = try await service.latest(); fatalError("Mismatched IPA size accepted") }
         catch ReleaseError.invalid {}
-        release["assets"] = [["id": 2, "name": "CarWithin.ipa", "size": 100, "browser_download_url": base + "CarWithin.ipa"]]
+        release["assets"] = [["id": 2, "name": "OpminiScreen.ipa", "size": 100, "browser_download_url": base + "OpminiScreen.ipa"]]
         try publish()
         do { _ = try await service.latest(); fatalError("Missing manifest accepted") }
         catch ReleaseError.missingMetadata {}

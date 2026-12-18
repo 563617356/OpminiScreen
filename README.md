@@ -20,7 +20,7 @@ Opmini screen 把 iPhone 上的本机 CarPlay 画面投到局域网里的 DLNA/U
 
 ## 下载与安装
 
-- 在 [GitHub Actions](https://github.com/563617356/OpminiScreen/actions) 的最近一次成功构建中下载 Artifact，解包得到 `OpminiScreen-1.0.9-dlna-mfi-unsigned.ipa`（文件名带 `-mfi` 表示云编译时已注入配件身份）。后续推送 `v*` 标签时，工作流会把同一 IPA 附加到 Releases。
+- 在 [GitHub Actions](https://github.com/563617356/OpminiScreen/actions) 的最近一次成功构建中下载 Artifact，解包得到 `OpminiScreen-1.0.9-dlna-mfi-unsigned.ipa`（文件名带 `-mfi` 表示云编译时已注入配件身份）。后续推送 `v*` 标签时，工作流会把同一 IPA 和 `ios-update.json` 一起附加到 Releases，App 内的“检查更新”即从本仓库读取该清单。
 - 用你自己的签名方式侧载安装，并按设备提示信任开发者或开启开发者模式。安装包为未签名 arm64，最低 iOS/iPadOS 16.0；iOS 15 不支持。
 - 项目使用 iOS 私有接口，系统升级后可能需要重新验证；实际兼容性取决于设备、系统版本和签名方式。
 

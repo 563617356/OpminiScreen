@@ -106,9 +106,30 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Attach IPA to release
+      - name: Generate update manifest
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_NAME" != "v${{ steps.version.outputs.version }}" ]; then
+            echo "Release tag must be v${{ steps.version.outputs.version }} to match Info.plist"
+            exit 1
+          fi
+          mkdir -p build/update
+          printf 'Opmini screen %s（构建 %s）\n\nDLNA 版本，已内置 MFi 配件身份。\n' \
+            '${{ steps.version.outputs.version }}' '${{ steps.version.outputs.build }}' > build/update/notes.md
+          printf 'Opmini screen %s (build %s)\n\nDLNA-only build with bundled MFi identity.\n' \
+            '${{ steps.version.outputs.version }}' '${{ steps.version.outputs.build }}' > build/update/notes-en.md
+          python3 Tools/make_ios_update.py build/${{ steps.version.outputs.ipa_name }} \
+            --notes build/update/notes.md \
+            --notes-en build/update/notes-en.md \
+            --output build/update/ios-update.json
+          cat build/update/ios-update.json
+
+      - name: Attach IPA and update manifest to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/${{ steps.version.outputs.ipa_name }}
+          files: |
+            build/${{ steps.version.outputs.ipa_name }}
+            build/update/ios-update.json
           generate_release_notes: true

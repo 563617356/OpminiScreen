@@ -38,7 +38,7 @@ def main():
     with args.ipa.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-    metadata = dict(schemaVersion=1, product="CarWithin", platform="ios", version=version,
+    metadata = dict(schemaVersion=1, product="OpminiScreen", platform="ios", version=version,
                     build=int(build_text), minimumOSVersion=minimum, releaseTag="v" + version,
                     ipaName=args.ipa.name, size=args.ipa.stat().st_size,
                     sha256=digest.hexdigest(), notes=notes)

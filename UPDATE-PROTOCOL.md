@@ -1,14 +1,14 @@
-# CarWithin iOS 更新协议
+# Opmini screen iOS 更新协议
 
 本协议于开发版 1.0.1（12）接入，已随正式版 1.0.1（13）发布，并提供配套 ios-update.json。日常开发保持应用版本号和构建号不变。准备正式发布时，未指定版本则末位版本号与构建号各加 1；用户指定版本号时按要求设置，构建号仍保持全局递增。先更新本地 `App/Info.plist`，再从同一份源码打包并生成清单。同一轮发布重打包或重试上传不重复递增；已公开的版本不覆盖、不回退。详细规则见 [AGENTS.md](AGENTS.md)。
 
 ## 发现与比较
 
-读取 `https://api.github.com/repos/xmz28/CarWithin/releases/latest`，再下载该正式发布中的 `ios-update.json`。每次实际检查都会读取 JSON，即使本机已是最新版。自动检查沿用前台空闲、成功后间隔 24 小时、失败 15 分钟后再试的策略。
+读取 `https://api.github.com/repos/563617356/OpminiScreen/releases/latest`，再下载该正式发布中的 `ios-update.json`。每次实际检查都会读取 JSON，即使本机已是最新版。自动检查沿用前台空闲、成功后间隔 24 小时、失败 15 分钟后再试的策略。
 
 只比较 JSON 的整数 `build` 与本机 `CFBundleVersion`；远端更大才自动提示。`version` 用于展示，并须与 Release 的数字标签一致。忽略按构建号记录。所有公开构建号必须全局递增，不重复、不归零；旧分支补发也必须由发布者确认不会把用户引向更旧的产品版本。
 
-不以运行时 Bundle ID 作为更新身份，避免合法自签改 Bundle ID 后无法检查。产品固定为 `CarWithin`，平台固定为 `ios`。
+不以运行时 Bundle ID 作为更新身份，避免合法自签改 Bundle ID 后无法检查。产品固定为 `OpminiScreen`，平台固定为 `ios`。
 
 ## JSON 与文件校验
 
@@ -23,7 +23,7 @@
 从最终对外发布的 IPA 生成，避免手填构建号和哈希：
 
 ```sh
-python3 Tools/make_ios_update.py /absolute/path/CarWithin-1.0.1-unsigned.ipa \
+python3 Tools/make_ios_update.py /absolute/path/OpminiScreen-1.0.1-unsigned.ipa \
   --notes /absolute/path/update-notes.md --output /absolute/path/ios-update.json
 ```
 
@@ -33,7 +33,7 @@ python3 Tools/make_ios_update.py /absolute/path/CarWithin-1.0.1-unsigned.ipa \
 
 开发者查看该 JSON 附件的 GitHub `download_count`，作为各版本清单请求量的近似参考。它不是精确检查成功次数或独立用户数：人工下载、重试、缓存、网络失败、计数延迟和测试都会影响结果；在请求 JSON 前失败的检查不会计入。各 Release 的清单分别计数，跨版本汇总需相加。删除并重新上传附件可能重置计数。客户端不包含 GitHub 管理令牌，不上传设备标识。
 
-## 当前线上边界
+## 上游历史记录（CarWithin，供溯源）
 
 2026-11-18 经用户授权，已向公开 Latest v1.0.0（11）补上传 ios-update.json。按原 IPA 核对最低 iOS 16.4、大小 1,789,882 字节及 SHA-256；通过当前解析器、下载校验和构建 12 不提示降级的检查。上传后回读一致，原 IPA、正文、标签、发布日期及 Latest 未变。v0.2 暂未补充。
 
@@ -42,8 +42,8 @@ python3 Tools/make_ios_update.py /absolute/path/CarWithin-1.0.1-unsigned.ipa \
 ## 本地回归检查
 
 ```sh
-xcrun swiftc -parse-as-library App/AppReleaseService.swift Tools/UpdateSmoke.swift -o /tmp/carwithin-update-smoke
-/tmp/carwithin-update-smoke
+xcrun swiftc -parse-as-library App/AppReleaseService.swift Tools/UpdateSmoke.swift -o /tmp/opmini-update-smoke
+/tmp/opmini-update-smoke
 ```
 
 覆盖 JSON 发现、产品和附件一致性、仅构建号排序、按构建忽略、检查间隔、缺失清单，以及浏览历史不读取统计清单。使用模拟响应，不修改线上发布。
@@ -57,11 +57,11 @@ xcrun swiftc -parse-as-library App/AppReleaseService.swift Tools/UpdateSmoke.swi
 本地更新回归命令需同时编译语言支持文件：
 
 ```sh
-xcrun swiftc -parse-as-library Sources/TDSCarKitCore/Localization.swift App/AppReleaseService.swift Tools/UpdateSmoke.swift -o /tmp/carwithin-update-smoke
-/tmp/carwithin-update-smoke
+xcrun swiftc -parse-as-library Sources/TDSCarKitCore/Localization.swift App/AppReleaseService.swift Tools/UpdateSmoke.swift -o /tmp/opmini-update-smoke
+/tmp/opmini-update-smoke
 ```
 
-## 未签名 IPA 与全能签覆盖更新（2026-11-27）
+## 上游历史：未签名 IPA 与全能签覆盖更新（2026-11-27）
 
 ### 打包身份
 
