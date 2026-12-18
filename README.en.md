@@ -20,7 +20,7 @@ Opmini screen sends the picture of a local CarPlay session on iPhone to a DLNA/U
 
 ## Download and install
 
-- Download `OpminiScreen-1.0.9-dlna-mfi-unsigned.ipa` from [GitHub Releases](https://github.com/563617356/OpminiScreen/releases). The `-mfi` suffix means the accessory identity was injected during the cloud build.
+- Download the artifact from the latest successful [GitHub Actions](https://github.com/563617356/OpminiScreen/actions) run and unzip `OpminiScreen-1.0.9-dlna-mfi-unsigned.ipa` (the `-mfi` suffix means the accessory identity was injected during the cloud build). Future `v*` tags will attach the same IPA to Releases.
 - Sideload and sign it with your own setup, then trust the developer or enable Developer Mode as prompted. The build is unsigned arm64, requires iOS/iPadOS 16.0 or newer; iOS 15 is not supported.
 - The project uses private iOS interfaces, so OS updates may require re-validation. Actual compatibility depends on the device, OS version, and signing setup.
 
