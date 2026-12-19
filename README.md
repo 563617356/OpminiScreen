@@ -4,7 +4,7 @@
 
 灵感来自 DiPlay、特斯拉通过软路由或随身 WiFi 实现车机浏览器导航，以及 CarWithin 开源。现在仅依靠 DLNA，后续支持可能借鉴 OpenXPlay。
 
-Opmini screen 把 iPhone 上的本机 CarPlay 画面投到局域网里的 DLNA/UPnP 接收端（Linux 车机、Macast、电视盒子等）。触控和声音留在 iPhone：画面走 DLNA/HLS，声音走 iPhone 或蓝牙，避免 DLNA 缓冲拖慢导航语音。源码完整派生自 CarWithin，当前只开放 **DLNA** 输出；浏览器、AirPlay、本机显示、无线 CarLife 和兼容仪表的代码保留在源码中，作为后续更新计划。
+Opmini screen 把 iPhone 上的本机 CarPlay 画面投到局域网里的 DLNA/UPnP 接收端（Linux 车机、Macast、电视盒子等）或 AirPlay 设备（Apple TV、支持的电视/盒子等）。触控和声音留在 iPhone：画面走 DLNA/HLS，声音走 iPhone 或蓝牙，避免缓冲拖慢导航语音。源码完整派生自 CarWithin，当前开放 **DLNA** 和 **AirPlay** 输出；浏览器、本机显示、无线 CarLife 和兼容仪表的代码保留在源码中，作为后续更新计划。
 
 - 应用显示名：**Opmini screen**
 - Bundle ID：`com.opminiscreen`
@@ -38,7 +38,7 @@ DLNA/HLS 不是低延迟协议，画面延迟约 2–3 秒，主要来自接收�
 
 ## 后续更新计划
 
-浏览器接收页、AirPlay、本机显示、无线 CarLife、兼容仪表暂时关闭，代码仍保留在源码中，后续按计划逐步开放；新的投屏能力可能借鉴 [OpenXPlay](https://github.com/OpenXPlay/OpenXPlay-Stream)。
+浏览器接收页、本机显示、无线 CarLife、兼容仪表暂时关闭，代码仍保留在源码中，后续按计划逐步开放；新的投屏能力可能借鉴 [OpenXPlay](https://github.com/OpenXPlay/OpenXPlay-Stream)。
 
 ## 来源与许可
 
