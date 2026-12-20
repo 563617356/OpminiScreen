@@ -117,7 +117,6 @@ jobs:
             -archivePath "$PWD/build/tf.xcarchive" \
             -derivedDataPath "$PWD/build/derived" \
             CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM=26Z6SM549H \
             PRODUCT_BUNDLE_IDENTIFIER=com.push.low \
             TDS_WIFI_ENTITLEMENTS="$PWD/App/TDSCarKit-tf.entitlements" \
