@@ -70,7 +70,7 @@ def request(token: str, method: str, url: str, body=None):
 def ipa_metadata(ipa: str):
     with zipfile.ZipFile(ipa) as z:
         app = next(n for n in z.namelist()
-                   if n.endswith('.app/Info.plist') and n.count('/') == 1)
+                   if n.endswith('.app/Info.plist') and n.startswith('Payload/'))
         plist = plistlib.loads(z.read(app))
     return plist['CFBundleIdentifier'], plist['CFBundleShortVersionString'], plist['CFBundleVersion']
 
