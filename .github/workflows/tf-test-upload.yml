@@ -116,11 +116,9 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$PWD/build/tf.xcarchive" \
             -derivedDataPath "$PWD/build/derived" \
-            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_STYLE=Automatic \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM=26Z6SM549H \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            PROVISIONING_PROFILE="$PROFILE_UUID" \
             PRODUCT_BUNDLE_IDENTIFIER=com.push.low \
             TDS_WIFI_ENTITLEMENTS="$PWD/App/TDSCarKit-tf.entitlements" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" \
@@ -137,12 +135,7 @@ jobs:
           <dict>
             <key>method</key><string>app-store</string>
             <key>teamID</key><string>26Z6SM549H</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>com.push.low</key><string>$PROFILE_UUID</string>
-            </dict>
+            <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
             <key>uploadBitcode</key><false/>
           </dict>
