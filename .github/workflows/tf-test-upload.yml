@@ -107,48 +107,55 @@ jobs:
           TDS_DEVELOPMENT_TEAM: 26Z6SM549H
         run: rm -rf TDSCarKit.xcodeproj && python3 Tools/generate_project.py
 
-      - name: Archive (signed, App Store distribution)
+      - name: Build unsigned app
         run: |
           set -euo pipefail
-          rm -rf build/tf.xcarchive
+          rm -rf build/derived
           xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$PWD/build/tf.xcarchive" \
             -derivedDataPath "$PWD/build/derived" \
-            CODE_SIGN_STYLE=Automatic \
-            DEVELOPMENT_TEAM=26Z6SM549H \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY='' \
             PRODUCT_BUNDLE_IDENTIFIER=com.push.low \
             TDS_WIFI_ENTITLEMENTS="$PWD/App/TDSCarKit-tf.entitlements" \
-            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" \
-            archive 2>&1 | tee /tmp/tf_archive.log
-          test -d build/tf.xcarchive
+            build 2>&1 | tee /tmp/tf_build.log
+          APP="$PWD/build/derived/Build/Products/Release-iphoneos/TDSCarKit.app"
+          test -d "$APP"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
 
-      - name: Export app-store IPA
+      - name: Sign app with distribution identity and package IPA
         run: |
           set -euo pipefail
-          cat > /tmp/ExportOptions.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>app-store</string>
-            <key>teamID</key><string>26Z6SM549H</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>uploadSymbols</key><true/>
-            <key>uploadBitcode</key><false/>
-          </dict>
-          </plist>
-          EOF
-          rm -rf build/export
-          xcodebuild -exportArchive -archivePath "$PWD/build/tf.xcarchive" \
-            -exportPath "$PWD/build/export" -exportOptionsPlist /tmp/ExportOptions.plist \
-            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" 2>&1 | tee /tmp/tf_export.log
-          IPA=$(find build/export -name '*.ipa' -print -quit)
-          test -n "$IPA"
-          mv "$IPA" "build/OpminiScreen-${{ steps.version.outputs.version }}-tf.ipa"
-          ls -lh build/*.ipa
-          echo "IPA_PATH=build/OpminiScreen-${{ steps.version.outputs.version }}-tf.ipa" >> "$GITHUB_ENV"
+          APP="$APP_PATH"
+          PROFILE="$HOME/Library/MobileDevice/Provisioning Profiles/com.push.low.mobileprovision"
+          # Derive entitlements directly from the profile so they match exactly.
+          python3 - <<'PY'
+          import plistlib
+          d = plistlib.load(open('/tmp/profile-decoded.plist','rb'))
+          with open('/tmp/tf-entitlements.plist','wb') as f:
+              plistlib.dump(d['Entitlements'], f)
+          print('Entitlements from profile:', list(d['Entitlements'].keys()))
+          PY
+          cp "$PROFILE" "$APP/embedded.mobileprovision"
+          # Sign nested dylibs/frameworks first, then the app bundle.
+          find "$APP" -type f \( -name '*.dylib' -o -name '*.framework' \) -print0 2>/dev/null | \
+            xargs -0 -r codesign --force --sign "Apple Distribution" \
+              --keychain "$KEYCHAIN_PATH" --timestamp=none || true
+          codesign --force --deep --sign "Apple Distribution" \
+            --entitlements /tmp/tf-entitlements.plist \
+            --keychain "$KEYCHAIN_PATH" --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "=== Signed identity ==="
+          codesign -dvvv "$APP" 2>&1 | grep -iE "Authority|TeamIdentifier|Entitlements" | head -10
+          # Package as IPA.
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa && zip -qry "../OpminiScreen-${{ steps.version.outputs.version }}-tf.ipa" Payload
+          cd "$OLDPWD"
+          IPA_PATH="build/OpminiScreen-${{ steps.version.outputs.version }}-tf.ipa"
+          ls -lh "$IPA_PATH"
+          echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
 
       - name: Upload signed IPA as artifact
         uses: actions/upload-artifact@v4
