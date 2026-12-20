@@ -69,13 +69,11 @@ jobs:
           test -n "$APPSTORE_PROFILE_B64" || { echo "APPSTORE_PROFILE_B64 secret is required"; exit 1; }
           PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
           mkdir -p "$PROFILE_DIR"
-          echo "$APPSTORE_PROFILE_B64" | base64 --decode > "$PROFILE_DIR/com.push.low.mobileprovision"
-          PROFILE_UUID=$(python3 - <<'PY'
-          import os, plistlib
-          p=os.path.expanduser('~/Library/MobileDevice/Provisioning Profiles/com.push.low.mobileprovision')
-          print(plistlib.load(open(p,'rb'))['UUID'])
-          PY
-          )
+          PROFILE="$PROFILE_DIR/com.push.low.mobileprovision"
+          echo "$APPSTORE_PROFILE_B64" | base64 --decode > "$PROFILE"
+          # .mobileprovision is a CMS-signed plist; decode the CMS envelope first.
+          security cms -D -i "$PROFILE" -o /tmp/profile-decoded.plist
+          PROFILE_UUID=$(python3 -c 'import plistlib; print(plistlib.load(open("/tmp/profile-decoded.plist","rb"))["UUID"])')
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "Using profile UUID: $PROFILE_UUID"
 
