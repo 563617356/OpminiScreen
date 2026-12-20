@@ -133,9 +133,16 @@ jobs:
           python3 - <<'PY'
           import plistlib
           d = plistlib.load(open('/tmp/profile-decoded.plist','rb'))
+          ent = dict(d['Entitlements'])
+          # Network-extension / VPN entitlements inherited from the shared
+          # com.push.low profile are invalid on a regular iOS app and make ASC
+          # reject the build with ITMS-90046 (e.g. 'hotspot-provider').
+          for bad in ('com.apple.developer.networking.networkextension',
+                      'com.apple.developer.networking.vpn.api'):
+              ent.pop(bad, None)
           with open('/tmp/tf-entitlements.plist','wb') as f:
-              plistlib.dump(d['Entitlements'], f)
-          print('Entitlements from profile:', list(d['Entitlements'].keys()))
+              plistlib.dump(ent, f)
+          print('Entitlements used for signing:', list(ent.keys()))
           PY
           cp "$PROFILE" "$APP/embedded.mobileprovision"
           # Sign nested dylibs/frameworks first, then the app bundle.

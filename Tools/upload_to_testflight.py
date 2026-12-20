@@ -30,6 +30,36 @@ def log(*a):
     print('[TF]', *a, flush=True)
 
 
+def _der_to_raw(der: bytes) -> bytes:
+    """Convert an ASN.1 DER ECDSA signature to the raw r||s form (32+32 bytes)
+    required by JWS ES256. openssl dgst -sign emits DER; Apple verifies raw.
+    """
+    if not der or der[0] != 0x30:
+        raise ValueError('not a DER SEQUENCE')
+    pos = 2
+    if der[1] & 0x80:  # long-form length
+        pos = 2 + (der[1] & 0x7f)
+
+    def read_int(buf, p):
+        if buf[p] != 0x02:
+            raise ValueError(f'expected INTEGER at {p}, got {buf[p]:02x}')
+        ln = buf[p + 1]
+        p += 2
+        if ln & 0x80:  # long-form length
+            n = ln & 0x7f
+            ln = int.from_bytes(buf[p:p + n], 'big')
+            p += n
+        val = buf[p:p + ln]
+        p += ln
+        return val, p
+
+    r, pos = read_int(der, pos)
+    s, pos = read_int(der, pos)
+    r = r.lstrip(b'\x00').rjust(32, b'\x00')
+    s = s.lstrip(b'\x00').rjust(32, b'\x00')
+    return r + s
+
+
 def make_jwt(key_path: str, key_id: str, issuer: str) -> str:
     header = b64u(json.dumps({'alg': 'ES256', 'kid': key_id, 'typ': 'JWT'},
                              separators=(',', ':')).encode())
@@ -46,7 +76,8 @@ def make_jwt(key_path: str, key_id: str, issuer: str) -> str:
                         '-out', sig_path, msg_path], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f'openssl sign failed: {r.stderr}')
-    sig = b64u(open(sig_path, 'rb').read())
+    # JWT/JWS requires raw r||s, not openssl's DER output.
+    sig = b64u(_der_to_raw(open(sig_path, 'rb').read()))
     os.unlink(msg_path); os.unlink(sig_path)
     return f'{header}.{payload}.{sig}'
 
@@ -185,16 +216,28 @@ def main():
 
     # 6. Poll state (best-effort, do not fail build on timeout)
     deadline = time.time() + 600
+    final_state = None
     while time.time() < deadline:
         time.sleep(15)
         try:
             _, s = request(token, 'GET', f'{API}/buildUploads/{upload_id}')
-            state = s['data']['attributes'].get('state')
-            log(f'buildUpload state: {state}')
-            if str(state).upper() in ('COMPLETE', 'FAILED', 'VALID', 'PROCESSING'):
+            # attributes.state is itself a dict: {'state': 'COMPLETE',
+            # 'errors': [...], 'warnings': [...], 'infos': [...]}
+            st = s['data']['attributes'].get('state')
+            if isinstance(st, dict):
+                state = st.get('state')
+                for e in st.get('errors', []):
+                    log(f'  ERROR {e.get("code")}: {e.get("description")}')
+            else:
+                state = st
+            final_state = str(state).upper()
+            log(f'buildUpload state: {final_state}')
+            if final_state in ('COMPLETE', 'FAILED', 'VALID'):
                 break
         except Exception as e:
             log(f'poll warning: {e}')
+    if final_state == 'FAILED':
+        raise SystemExit('Apple rejected the build; see ERROR lines above.')
     log('Upload flow finished. Check App Store Connect > TestFlight for processing status.')
 
 
