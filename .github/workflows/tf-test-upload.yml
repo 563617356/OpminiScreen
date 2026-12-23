@@ -23,7 +23,7 @@ on:
       notes:
         description: 'TestFlight build notes (optional)'
         type: string
-        default: 'AirPlay + DLNA output enabled.'
+        default: 'Browser, AirPlay + DLNA output enabled.'
   push:
     branches: [tf-test]
     paths-ignore:
@@ -123,6 +123,16 @@ jobs:
           APP="$PWD/build/derived/Build/Products/Release-iphoneos/TDSCarKit.app"
           test -d "$APP"
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          # Guard against unresolved build settings slipping into the shipped IPA
+          # (e.g. $(PRODUCT_BUNDLE_IDENTIFIER) in CFBundleIdentifier).
+          python3 - "$APP/Info.plist" <<'PY'
+          import plistlib, sys
+          p = plistlib.load(open(sys.argv[1], 'rb'))
+          assert p.get('CFBundleIdentifier') == 'com.push.low', p.get('CFBundleIdentifier')
+          assert p.get('ITSAppUsesNonExemptEncryption') is False, 'missing export compliance exemption'
+          assert p.get('CFBundleVersion') == '${{ steps.version.outputs.build }}', p.get('CFBundleVersion')
+          print('Info.plist OK:', p['CFBundleIdentifier'], p['CFBundleShortVersionString'], p['CFBundleVersion'])
+          PY
 
       - name: Sign app with distribution identity and package IPA
         run: |

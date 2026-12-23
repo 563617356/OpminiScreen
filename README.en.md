@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README.md)
 
-Inspired by DiPlay, Tesla head-unit browser navigation over a soft router or portable Wi-Fi, and the open-source CarWithin project. Opmini screen supports DLNA and AirPlay; future support may draw on OpenXPlay.
+Inspired by DiPlay, Tesla head-unit browser navigation over a soft router or portable Wi-Fi, and the open-source CarWithin project. Opmini screen supports browser receiver, DLNA and AirPlay; future support may draw on OpenXPlay.
 
-Opmini screen sends the picture of a local CarPlay session on iPhone to a DLNA/UPnP receiver on the same LAN — a Linux head unit, Macast, a TV box, and so on — or to an AirPlay device such as an Apple TV or a supported TV/box. Touch input and audio stay on the iPhone: only video goes through the streaming protocol, so navigation voice is never delayed by buffering. The source is derived in full from CarWithin; both **DLNA** and **AirPlay** outputs are enabled today. Browser, same-device display, wireless CarLife and compatible dashboard implementations remain in the source tree as follow-up plans.
+Opmini screen sends the picture of a local CarPlay session on iPhone to a browser receiver page, a DLNA/UPnP receiver on the same LAN — a Linux head unit, Macast, a TV box, and so on — or to an AirPlay device such as an Apple TV or a supported TV/box. Touch input and audio stay on the iPhone: only video goes through the streaming protocol, so navigation voice is never delayed by buffering. The source is derived in full from CarWithin; **browser**, **DLNA** and **AirPlay** outputs are enabled today. Same-device display, wireless CarLife and compatible dashboard implementations remain in the source tree as follow-up plans.
 
 - Display name: **Opmini screen**
 - Bundle ID: `com.opminiscreen`
@@ -38,7 +38,7 @@ DLNA/HLS is not a low-latency protocol. Expect roughly 2–3 seconds of video de
 
 ## Planned updates
 
-The browser receiver, same-device display, wireless CarLife and compatible dashboards are turned off for now, with their code retained in the source tree for later releases. New projection capabilities may draw on [OpenXPlay](https://github.com/OpenXPlay/OpenXPlay-Stream).
+Same-device display, wireless CarLife and compatible dashboards are turned off for now, with their code retained in the source tree for later releases. New projection capabilities may draw on [OpenXPlay](https://github.com/OpenXPlay/OpenXPlay-Stream).
 
 ## Origin and license
 
