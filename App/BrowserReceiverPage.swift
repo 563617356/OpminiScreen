@@ -8,7 +8,7 @@ import Foundation
 ///   (A fixed "queue over 2 frames" rule fired constantly on head-unit hardware decoders, which
 ///   normally hold 3–5 frames, and made HTTPS stutter more than HTTP.) In automatic mode, repeated
 ///   skips switch this page to MSE for the rest of the browser session. Binary packets: 1 byte (1 = keyframe),
-///   8 bytes big-endian arrival time in CarWithin' monotonic µs, then the AVCC/HVCC sample.
+///   8 bytes big-endian arrival time in Opmini screen' monotonic µs, then the AVCC/HVCC sample.
 /// - **MSE** (HTTP fallback): fMP4 over WebSocket. Binary messages start with one byte:
 ///   2 = init segment, 1 = keyframe fragment, 0 = dependent fragment. The SourceBuffer is only
 ///   trimmed up to a keyframe it still holds (removing the only IDR froze H.264), latency is kept
@@ -16,14 +16,14 @@ import Foundation
 ///
 /// Touch is sent as the full list of held fingers (`touches`), so pinch and rotate work.
 /// Errors and, with `?debug=1`, stats are reported back to the iPhone log.
-/// The page reports its pixel size, refresh rate and H.265 support (`display`) so CarWithin can
+/// The page reports its pixel size, refresh rate and H.265 support (`display`) so Opmini screen can
 /// follow the head unit's screen, and `struggling` when playback keeps hitching.
 enum BrowserReceiverPage {
     /// Sent with hello/format. An open page from an older app build reloads itself,
     /// because its in-page reconnect would otherwise keep running the old script.
-    static var version: String { "1.0.3-" + (CarWithinLanguage.isEnglish ? "en" : "zh") }
+    static var version: String { "1.0.5-" + (Opmini screenLanguage.isEnglish ? "en" : "zh") }
     static var html: Data {
-        if CarWithinLanguage.isEnglish,
+        if Opmini screenLanguage.isEnglish,
            let url = Bundle.main.url(forResource: "Receiver.en", withExtension: "html"),
            let page = try? String(contentsOf: url, encoding: .utf8) {
             return Data(page.replacingOccurrences(of: "\\#(version)", with: version).utf8)
@@ -110,14 +110,14 @@ function hitch(reason){
 }
 const debug=/[?&]debug=1/.test(location.search);let debugTick=0,received=0;
 let ws=null,fmt=null,shown=false,receiverReady=false,attempt=0,retryTimer=0,firstFrameTimer=0,lastKeyRequest=0,idleTimer=0,bytesIn=0;
-// Clock sync with CarWithin (µs): offset = server − client, best of the lowest-RTT samples.
+// Clock sync with Opmini screen (µs): offset = server − client, best of the lowest-RTT samples.
 let clockOffset=null,bestRtt=Infinity,bestAt=0,latencies=[];
 const nowUs=()=>performance.now()*1000;
 function setStatus(text,state=''){label.textContent=text;statusEl.classList.toggle('ok',state==='ok');statusEl.classList.toggle('bad',state==='bad')}
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
 function report(type,text){send({type,text:String(text).slice(0,300)})}
 // At most one request a second: every forced IDR is ~10× a normal frame, so asking faster than
-// the decoder recovers floods it with keyframes. CarWithin itself resends until one arrives.
+// the decoder recovers floods it with keyframes. Opmini screen itself resends until one arrives.
 function askKey(reason){const now=performance.now();if(now-lastKeyRequest<1000)return;lastKeyRequest=now;send({type:'keyframe',reason})}
 function wake(){document.body.classList.remove('idle');clearTimeout(idleTimer);idleTimer=setTimeout(()=>{if(shown)document.body.classList.add('idle')},3000)}
 function holdFrame(){try{if(!useWebCodecs&&video.readyState>=2&&video.videoWidth){hold.width=video.videoWidth;hold.height=video.videoHeight;hold.getContext('2d').drawImage(video,0,0);hold.hidden=false}}catch(e){}}
@@ -322,11 +322,13 @@ function connect(){
  ws.onclose=()=>restart('连接已断开',false);ws.onerror=()=>restart('连接已断开',false);
 }
 function onText(m){
+ if(m.type==='mapCard'){updateMapCard(m);return}
  if(m.type==='hello'){
+  updateMapCard({});
   if(m.page!==PAGE_VERSION){location.reload();return}
   if(PERF[m.perf]){perfMode=m.perf;P=PERF[m.perf]}
   showTouches=!!m.showTouches;audioOffered=!!m.audio;ensureAudioPlayback();
-  // Plain HTTP cannot run WebCodecs; offer the HTTPS page when CarWithin serves one.
+  // Plain HTTP cannot run WebCodecs; offer the HTTPS page when Opmini screen serves one.
   if(!canWebCodecs&&location.protocol==='http:'&&m.securePort>0){fastLink.href='/https-setup';fastLink.hidden=false}
   return}
  if(m.type==='pong'){
@@ -411,7 +413,7 @@ function startDecoder(){
  decoder.configure(wcConfig);wcWaiting=true;submitted=[];
 }
 function draw(f){
- if(view.width!==f.displayWidth||view.height!==f.displayHeight){view.width=f.displayWidth;view.height=f.displayHeight}
+ if(view.width!==f.displayWidth||view.height!==f.displayHeight){view.width=f.displayWidth;view.height=f.displayHeight;positionCard()}
  ctx.drawImage(f,0,0);videoStamp=f.timestamp;videoStampAt=performance.now();
  if(clockOffset!==null){const l=(nowUs()+clockOffset-f.timestamp)/1000;if(l>-50&&l<5000)latencies.push(l)}
  f.close();framesDrawn++;lastDrawAt=performance.now();firstFrame();
@@ -454,7 +456,13 @@ setInterval(()=>{
 
 // ---------- MSE ----------
 let media=null,source=null,objectURL='',mediaTag=null,mediaOpenTimer=0,queue=[],keyTimes=[],nextPts=0,frameSeconds=1/60;
-let dropUntilKey=false,jumpOnKey=false,pendingJump=null,lastKeyAt=0,stallSince=0,lastTime=-1,lastQuality=null;
+let dropUntilKey=false,jumpOnKey=false,pendingJump=null,lastKeyAt=0,stallSince=0,lastTime=-1,stallReceived=0,lastPresented=0,lastQuality=null;
+let presented=0;
+const tracksPresentedFrames=typeof video.requestVideoFrameCallback==='function';
+if(tracksPresentedFrames){
+ const onPresented=()=>{presented++;video.requestVideoFrameCallback(onPresented)};
+ video.requestVideoFrameCallback(onPresented);
+}
 function bootMSE(then){
  try{
   const candidate=media=new MS();
@@ -492,7 +500,7 @@ startPlayback.onclick=()=>{
 function teardownMSE(){
  clearTimeout(mediaOpenTimer);
  startPlayback.hidden=true;
- source=null;queue=[];keyTimes=[];nextPts=0;dropUntilKey=false;jumpOnKey=false;pendingJump=null;stallSince=0;lastTime=-1;
+ source=null;queue=[];keyTimes=[];nextPts=0;dropUntilKey=false;jumpOnKey=false;pendingJump=null;stallSince=0;lastTime=-1;stallReceived=received;lastPresented=presented;
  if(media){try{if(media.readyState==='open')media.endOfStream()}catch(e){}media=null}
  if(video.srcObject)video.srcObject=null;
  if(mediaTag){mediaTag.remove();mediaTag=null}
@@ -551,7 +559,12 @@ function pump(){
  }
 }
 function afterUpdate(){
- if(pendingJump!==null&&source&&source.buffered.length){const t=pendingJump;pendingJump=null;if(t>video.currentTime+0.1)video.currentTime=t+frameSeconds/2}
+ if(pendingJump!==null&&source&&source.buffered.length){
+  const t=pendingJump+frameSeconds/2,b=source.buffered;
+  pendingJump=null;
+  // An estimated sequence timestamp can fall in an evicted range or beyond the live edge.
+  if(t>video.currentTime+0.1&&bufferContains(b,t))video.currentTime=t;
+ }
  if(video.paused)video.play().catch(e=>{if(managedMSE&&media&&e.name==='NotAllowedError')startPlayback.hidden=false});
  pump();
 }
@@ -564,24 +577,40 @@ video.addEventListener('error',()=>{
  const hint=codec==='H.265'?'，可换浏览器或在 App 中改用 H.264':'，可换浏览器或调低分辨率和帧率';
  restart(`${codec} 解码失败${hint}`,false);
 });
+function bufferContains(ranges,time){
+ for(let i=0;i<ranges.length;i++){
+  if(time>=ranges.start(i)&&time<ranges.end(i))return true;
+ }
+ return false;
+}
 // Latency and stall control, 4 times per second.
 setInterval(()=>{
- if(useWebCodecs||!source||!source.buffered.length)return;
- const b=source.buffered,end=b.end(b.length-1),now=video.currentTime,lag=end-now;
- if(now<b.start(0)-0.01){video.currentTime=b.start(0);return}
+ if(useWebCodecs||!source)return;
+ const b=source.buffered,now=video.currentTime,at=performance.now();
+ const end=b.length?b.end(b.length-1):now,lag=end-now;
+ if(b.length&&now<b.start(0)-0.01)video.currentTime=b.start(0);
  const latest=keyTimes.length?keyTimes[keyTimes.length-1]:null;
- if(lag>P.jump){hitch('延迟过高');if(latest!==null&&latest>now+0.5)video.currentTime=latest+frameSeconds/2;else if(!jumpOnKey){jumpOnKey=true;askKey('延迟过高')}}
+ if(lag>P.jump){
+  hitch('延迟过高');
+  const target=latest===null?null:latest+frameSeconds/2;
+  if(target!==null&&target>now+0.5&&bufferContains(b,target))video.currentTime=target;
+  else if(!jumpOnKey){jumpOnKey=true;askKey('延迟过高')}
+ }
  video.playbackRate=lag>P.faster?1.5:lag>P.fast?1.15:1;
- // Playhead stuck although newer frames are buffered: the decoder is wedged.
- if(Math.abs(now-lastTime)<0.001&&lag>0.3&&!document.hidden){
-  if(!stallSince)stallSince=performance.now();
-  const stuck=performance.now()-stallSince;
+ // A stalled MSE player can also sit exactly at the end of its buffer or lose all buffered ranges.
+ // Use new video packets to distinguish a wedged receiver from an idle source.
+ const progressed=tracksPresentedFrames?presented!==lastPresented:Math.abs(now-lastTime)>=0.001;
+ if(document.hidden||!shown||!startPlayback.hidden||progressed){
+  stallSince=0;stallReceived=received;
+ }else if(lag>0.3||received>stallReceived){
+  if(!stallSince)stallSince=at;
+  const stuck=at-stallSince;
   if(stuck>1500&&!jumpOnKey){video.play().catch(()=>{});jumpOnKey=true;askKey('播放停滞');hitch('播放停滞')}
-  if(stuck>6000){stallSince=0;restart('播放停滞')}
+  if(stuck>6000){restart('播放停滞');return}
  }else stallSince=0;
- lastTime=now;
+ lastTime=now;lastPresented=presented;
  // CarPlay sends one IDR per session: ask for a fresh one now and then so old data can be trimmed.
- if(performance.now()-lastKeyAt>20000&&end-b.start(0)>25){lastKeyAt=performance.now();askKey('定期刷新缓冲')}
+ if(b.length&&at-lastKeyAt>20000&&end-b.start(0)>25){lastKeyAt=at;askKey('定期刷新缓冲')}
 },250);
 
 // ---------- stats ----------
@@ -612,6 +641,23 @@ setInterval(()=>{
 
 // ---------- input ----------
 const fingers=new Map();let nextFingerId=0;
+const mapCard=document.createElement('img');
+mapCard.style.cssText='position:fixed;pointer-events:none;display:none';
+document.querySelector('main').appendChild(mapCard);
+let cardRect;
+function positionCard(){
+ if(!cardRect)return;
+ const p=picture(),[x,y,w,h]=cardRect;
+ Object.assign(mapCard.style,{left:(p.x0+p.w*x)+'px',top:(p.y0+p.h*y)+'px',width:p.w*w+'px',height:p.h*h+'px',display:'block'});
+}
+function updateMapCard(m){
+ cardRect=m.rect;
+ if(!cardRect){mapCard.style.display='none';return}
+ mapCard.src='data:image/png;base64,'+m.png;
+ positionCard();
+}
+window.addEventListener('resize',positionCard);
+video.addEventListener('resize',positionCard);
 function picture(){
  const el=useWebCodecs?view:video,r=el.getBoundingClientRect();
  const vw=(useWebCodecs?view.width:video.videoWidth)||16,vh=(useWebCodecs?view.height:video.videoHeight)||9;
@@ -652,7 +698,7 @@ if(preference('localStorage','carplays.stats')==='1'||debug)statsEl.hidden=false
 if(!canWebCodecs&&location.protocol==='https:')report('info','HTTPS 页面但浏览器没有 WebCodecs，使用 MSE');
 
 // ---------- screen report ----------
-// Pixel size, refresh rate and hardware H.265 support, so CarWithin can size CarPlay to this
+// Pixel size, refresh rate and hardware H.265 support, so Opmini screen can size CarPlay to this
 // screen. Sent on connect and again when the window settles after a resize (fullscreen, split).
 let refreshHz=0,h265Ok=null,resizeTimer=0;
 function measureRefresh(){

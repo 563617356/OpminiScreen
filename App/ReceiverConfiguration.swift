@@ -16,6 +16,9 @@ struct ReceiverConfiguration {
     var wifiChannel: UInt8 = 36
     var audioEnabled = true
     var browserAudio = false
+    var externalMapEnabled = false
+    var usesLocalIOS16Compatibility = false
+    var retriesLocalSourceAfterWiFiChange = false
     var airPlayStreamID: UUID?
     var rightHandDrive = false
     var videoOutputPort: UInt16?
@@ -29,6 +32,7 @@ struct ReceiverConfiguration {
     var zeehoAddress: String?
     var zeehoAutomaticAddress = false
     var zeehoQianjiang = false
+    var zeehoHandlebarInput = false
     var zeehoProfile: TailingDisplayProfile = .zeeho62
     var zeehoFrameRate: ZeehoFrameRate = .fps25
     var zeehoVideoMode: ZeehoVideoMode = .transcode
@@ -44,12 +48,30 @@ struct ReceiverConfiguration {
     var eryaVideoPort: UInt16 = 11111
     var eryaControlPort: UInt16 = 11113
     var motorcycleBluetoothID: UUID?
+    /// ZXMOTO（EYLink / EryaNet）：手机加入仪表热点（`iteAP` 或 `ZXMOTO-…`）后直连 192.168.43.1，
+    /// 镜像走 TCP 11111（BSD socket 直连，连接失败会在日志打印 errno），控制 TCP 11113。
+    /// 留空时自动取手机 IP 网段的 .1（如 192.168.21.1 / 192.168.43.1）。
+    var eylinkAddress: String?
+    var eylinkProfile: EylinkProfile?
+    var declaredProtocolOutput: VehiclePreset?
     var ninebotAddress: String?
     var ninebotMode: NinebotOutput.Mode = .fiveInch
     var tailingAddress: String?
+    var tailingSevenAddress: String?
     var zxmotoAddress: String?
     var zxmotoPort: UInt16 = 11111
     var tailingPhoneInfo: TailingPhoneInfo?
+    var carLinkHeadUnitAddress: String?
+    // Only a fresh BLE handoff selects the factory head-unit transport.
+    var carLinkVehiclePort: UInt16?
+
+    static func validCarLinkAddress(_ address: String) -> Bool {
+        var parsed = in_addr()
+        guard inet_pton(AF_INET, address, &parsed) == 1 else { return false }
+        let value = UInt32(bigEndian: parsed.s_addr)
+        let firstOctet = value >> 24
+        return firstOctet != 0 && firstOctet != 127 && firstOctet < 224
+    }
     var carLinkRelayAddress: String?
     static let carLinkRelayPort: UInt16 = 24890
     /// Physical width declared to the iPhone; larger values fit more (smaller) icons per page.
@@ -58,6 +80,8 @@ struct ReceiverConfiguration {
     var viewArea = DisplayViewArea.full
     var browserPerformance: BrowserPerformance = .auto
     var showTouches = false
+    /// 仪表触屏回传触控到 CarPlay（PXC 媒体通道 cmdType 32）。
+    var instrumentTouchEnabled = false
     /// Square PNG (≤ 192 px) for the car button on the CarPlay home screen; nil hides it.
     var oemIconPNG: Data?
     var oemIconLabel = "Opmini screen"
@@ -110,7 +134,7 @@ struct ReceiverConfiguration {
         localIPv4Addresses(interface: "en0").first
     }
 
-    static func localIPv4Addresses(interface: String? = nil) -> [String] {
+    static func localIPv4Addresses(interface: String? = nil, includeLinkLocal: Bool = false) -> [String] {
         var first: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&first) == 0 else { return [] }
         defer { freeifaddrs(first) }
@@ -126,7 +150,7 @@ struct ReceiverConfiguration {
             var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
                 let value = String(cString: host)
-                if interface != nil && (value.hasPrefix("169.254.") || value.hasPrefix("0.")) { continue }
+                if interface != nil && ((!includeLinkLocal && value.hasPrefix("169.254.")) || value.hasPrefix("0.")) { continue }
                 if name == "en0" { result.insert(value, at: 0) }
                 else { result.append(value) }
             }
@@ -195,6 +219,15 @@ struct ReceiverConfiguration {
             }
             if profile.transport == .thinkerRide && motorcycleBluetoothID == nil { throw ConfigurationError(CWL("请先扫描并选择仪表蓝牙。")) }
         }
+        if let eylinkAddress, !eylinkAddress.isEmpty {
+            var target = in_addr()
+            guard inet_pton(AF_INET, eylinkAddress, &target) == 1, eylinkAddress != address,
+                  !eylinkAddress.hasPrefix("127."), !eylinkAddress.hasPrefix("0."),
+                  !eylinkAddress.hasPrefix("169.254."), UInt32(bigEndian: target.s_addr) < 0xe0000000,
+                  !eylinkAddress.hasSuffix(".0"), !eylinkAddress.hasSuffix(".255") else {
+                throw ConfigurationError(CWL("请输入 ZXMOTO 仪表真实的 IPv4 地址（不能用 .0/.255），默认 192.168.43.1。"))
+            }
+        }
         if let ninebotAddress {
             var target = in_addr()
             guard inet_pton(AF_INET, ninebotAddress, &target) == 1, ninebotAddress != address,
@@ -203,7 +236,7 @@ struct ReceiverConfiguration {
                 throw ConfigurationError(CWL("请输入有效的九号仪表 IPv4 地址，与本机 IP 不同。"))
             }
         }
-        if let tailingAddress {
+        if let tailingAddress = tailingAddress ?? tailingSevenAddress {
             var target = in_addr()
             guard inet_pton(AF_INET, tailingAddress, &target) == 1, tailingAddress != address,
                   !tailingAddress.hasPrefix("127."), !tailingAddress.hasPrefix("0."),
@@ -220,6 +253,12 @@ struct ReceiverConfiguration {
                   zxmotoPort > 0 else {
                 throw ConfigurationError(CWL("请输入 ZxMoto 仪表真实的 IPv4 地址和端口。"))
             }
+        }
+        if let declaredProtocolOutput, declaredProtocolOutput.address == address {
+            throw ConfigurationError(CWL("仪表地址不能与本机地址相同。"))
+        }
+        if let carLinkHeadUnitAddress, !Self.validCarLinkAddress(carLinkHeadUnitAddress) || carLinkHeadUnitAddress == address {
+            throw ConfigurationError(CWL("请输入 CarLink 车机的 IPv4 地址。"))
         }
         if let carLinkRelayAddress {
             var address = in_addr()

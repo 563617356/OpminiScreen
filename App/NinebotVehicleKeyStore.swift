@@ -17,11 +17,6 @@ struct NinebotVehicleKeyStore {
         }
     }
 
-    private static func validKeyLength(_ key: Data?) -> Bool {
-        guard let key else { return true }
-        return key.count == 16 || key.count == 32
-    }
-
     enum Failure: LocalizedError {
         case system(OSStatus)
         case invalidRecord
@@ -56,7 +51,7 @@ struct NinebotVehicleKeyStore {
         guard status == errSecSuccess else { throw Failure.system(status) }
         guard let data = result as? Data,
               let record = try? JSONDecoder().decode(Record.self, from: data),
-              [record.confirmedKey, record.pendingKey].allSatisfy(Self.validKeyLength)
+              [record.confirmedKey, record.pendingKey].allSatisfy({ $0 == nil || $0!.count == 32 || $0!.count == 16 })
         else { throw Failure.invalidRecord }
         return record
     }

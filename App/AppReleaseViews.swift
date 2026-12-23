@@ -28,7 +28,7 @@ final class ReleaseDownload: NSObject, ObservableObject, URLSessionDownloadDeleg
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         self.session = session
         var request = URLRequest(url: asset.browser_download_url)
-        request.setValue("CarWithin-iOS", forHTTPHeaderField: "User-Agent")
+        request.setValue("OpminiScreen-iOS", forHTTPHeaderField: "User-Agent")
         let task = session.downloadTask(with: request)
         task.taskDescription = identifier
         self.task = task

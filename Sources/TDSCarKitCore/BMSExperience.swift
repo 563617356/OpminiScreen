@@ -6,6 +6,81 @@ public enum BMSConnectionPhase: Equatable {
     case receiving, reconnecting, needsAccess, needsFamily, bluetoothUnavailable
 }
 
+/// After a LuXing disconnect, prefer one fresh advertisement to reusing a stale peripheral.
+/// The caller still owns scan timeouts, BLE callbacks and retry backoff.
+struct BMSReconnectPolicy {
+    enum Action { case waitForDisconnect, rescan, connect }
+    private var pendingScan: UUID?
+
+    mutating func disconnected(id: UUID, family: BMSFamily) {
+        pendingScan = family == .luxing ? id : nil
+    }
+
+    mutating func action(id: UUID, family: BMSFamily, disconnectAge: TimeInterval?,
+                         background: Bool = false, knownPeripheral: Bool = false) -> Action {
+        if id != pendingScan || family != .luxing { pendingScan = nil }
+        // A cancellation callback can be delayed or lost across suspension. Keep the
+        // shorter existing ANT/LuXing delay and bound all other GATT waits too.
+        let limit: TimeInterval = family == .ant || family == .luxing ? 3 : 8
+        if let age = disconnectAge, age < limit {
+            return .waitForDisconnect
+        }
+        // In the background a known module may not advertise its service UUID.
+        // Never bypass discovery unless CoreBluetooth can supply the selected device.
+        if background && knownPeripheral { pendingScan = nil }
+        return pendingScan == id ? .rescan : .connect
+    }
+
+    // Only a matching advertisement or the end of that scan can release the gate.
+    mutating func finishScan(id: UUID, family: BMSFamily) -> Bool {
+        guard family == .luxing, pendingScan == id else { return false }
+        pendingScan = nil
+        return true
+    }
+}
+
+/// A main-loop pause is not evidence that an established GATT link failed.
+/// Grant one response window per outage, without changing the age of any sample.
+struct BMSLinkWatchdog {
+    private var lastTick: TimeInterval?
+    private var graceUntil: TimeInterval?
+    private(set) var pendingBackgroundConnect = false
+
+    mutating func connected(now: TimeInterval) {
+        pendingBackgroundConnect = false
+        lastTick = now
+        graceUntil = nil
+    }
+
+    mutating func beginConnect(background: Bool) {
+        self = Self()
+        pendingBackgroundConnect = background
+    }
+
+    mutating func foregrounded() { pendingBackgroundConnect = false }
+
+    mutating func tick(now: TimeInterval, lastValid: TimeInterval?) -> Bool {
+        defer { lastTick = now }
+        guard let lastValid else { return false }
+        if let lastTick, now - lastTick >= 3, now - lastValid >= 3, graceUntil == nil {
+            graceUntil = now + 4
+            return true
+        }
+        return false
+    }
+
+    func waitingForResponse(now: TimeInterval) -> Bool {
+        guard let graceUntil else { return false }
+        return now < graceUntil
+    }
+
+    func connectionTimedOut(now: TimeInterval, started: TimeInterval, connecting: Bool) -> Bool {
+        // Leave a background request with CoreBluetooth while the module is out of range.
+        if pendingBackgroundConnect && connecting { return false }
+        return now - started > 15
+    }
+}
+
 public struct BMSConnectionPresentation: Equatable {
     public enum Tone: Equatable { case neutral, working, good, attention }
     public enum Action: Equatable { case enable, scan, retry, access, family, settings, none }
@@ -73,6 +148,37 @@ public enum BMSSelectionPolicy {
     public static func family(saved: String?, inferred: BMSFamily?) -> BMSFamily? {
         guard let saved else { return inferred }
         return BMSFamily(rawValue: saved) // Removed families never silently switch protocols.
+    }
+}
+
+/// A peripheral keeps the row where it was first seen until the next scan.
+struct BMSScanResults {
+    struct Device: Equatable {
+        let id: UUID
+        let name: String?
+        let family: BMSFamily?
+    }
+
+    private(set) var devices: [Device] = []
+    private var indices: [UUID: Int] = [:]
+    private(set) var signalStrength: [UUID: Int] = [:]
+    var count: Int { devices.count }
+
+    subscript(id: UUID) -> Device? {
+        indices[id].map { devices[$0] }
+    }
+
+    mutating func record(id: UUID, name: String?, family: BMSFamily?, rssi: Int) {
+        let name = name.flatMap { $0.isEmpty ? nil : $0 }
+        if rssi != 127 { signalStrength[id] = rssi } // 127 means unavailable.
+        if let index = indices[id] {
+            let previous = devices[index]
+            let updated = Device(id: id, name: name ?? previous.name, family: family ?? previous.family)
+            if updated != previous { devices[index] = updated }
+        } else {
+            indices[id] = devices.count
+            devices.append(Device(id: id, name: name, family: family))
+        }
     }
 }
 

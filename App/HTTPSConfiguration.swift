@@ -40,7 +40,7 @@ enum HTTPSConfiguration {
         } else if status != errSecSuccess { throw ConfigurationError(CWL("无法安全保存 HTTPS 配置。")) }
     }
     private static func query(_ name: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "CarWithin.HTTPS", kSecAttrAccount as String: name]
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Opmini screen.HTTPS", kSecAttrAccount as String: name]
     }
     static func importCertificate(_ data: Data, password: String) throws {
         guard let host = normalizedDomain(domain) else { throw ConfigurationError(CWL("请先填写有效的 DuckDNS 域名。")) }

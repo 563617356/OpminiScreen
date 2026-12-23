@@ -16,7 +16,7 @@ struct DLNARenderer: Hashable {
 
 /// Minimal DLNA control point: SSDP discovery + AVTransport SOAP calls.
 ///
-/// CarWithin only controls a renderer. Video comes from the existing session-scoped HLS
+/// Opmini screen only controls a renderer. Video comes from the existing session-scoped HLS
 /// endpoint, so no media bytes are pushed from the phone; the head unit pulls the live
 /// playlist over HTTP. Audio stays on the iPhone (or its Bluetooth output).
 final class DLNAController {

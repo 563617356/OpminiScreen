@@ -7,7 +7,7 @@ import TDSCarKitCore
 #endif
 
 final class Kove800XEYOutput {
-    private let queue = DispatchQueue(label: "CarWithin.kove800xEY", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "Opmini screen.kove800xEY", qos: .userInitiated)
     private var control: NWConnection?
     private var video: NWConnection?
     private var controlBuffer = Data()

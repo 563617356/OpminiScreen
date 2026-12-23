@@ -23,7 +23,7 @@ on:
       notes:
         description: 'TestFlight build notes (optional)'
         type: string
-        default: 'Browser, AirPlay + DLNA output enabled.'
+        default: 'Synced CarWithin 1.2.2 output modes + DLNA; browser, AirPlay, CarLife, CarLink direct and instrument presets enabled.'
   push:
     branches: [tf-test]
     paths-ignore:

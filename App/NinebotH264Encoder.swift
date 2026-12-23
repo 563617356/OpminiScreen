@@ -108,6 +108,7 @@ final class H264Encoder {
 
     init(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeQuality: Bool = false,
          profileLevel: CFString = kVTProfileLevel_H264_Baseline_AutoLevel,
+         keyframeInterval: Int = 1, softwareOnly: Bool = false,
          output: @escaping (Result<H264EncodedFrame, Error>) -> Void) throws {
         self.fps = fps
         self.prioritizeQuality = prioritizeQuality
@@ -138,11 +139,15 @@ final class H264Encoder {
         }
         // 不使用 kVTVideoEncoderSpecification_EnableLowLatencyRateControl：实测它把 SPS 改成
         // max_num_ref_frames=5 并带 VUI，与官方 iOS 码流（refs=1、无 VUI）不同，且手机端编码耗时没有下降
-        let (status, created) = create(nil)
+        var specification: CFDictionary?
+        if softwareOnly, #available(iOS 17.4, macOS 10.9, *) {
+            specification = [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: false] as CFDictionary
+        }
+        let (status, created) = create(specification)
         guard status == noErr, let created else { throw H264EncoderError.create(status) }
         session = created
         do {
-            try configure(created, bitrate: bitrate, profileLevel: profileLevel)
+            try configure(created, bitrate: bitrate, profileLevel: profileLevel, keyframeInterval: keyframeInterval)
         } catch {
             VTCompressionSessionInvalidate(created)
             session = nil
@@ -150,17 +155,15 @@ final class H264Encoder {
         }
     }
 
-    private func configure(_ created: VTCompressionSession, bitrate: Int, profileLevel: CFString) throws {
+    private func configure(_ created: VTCompressionSession, bitrate: Int, profileLevel: CFString, keyframeInterval: Int) throws {
         do {
             try set(kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
             try set(kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)
             try set(kVTCompressionPropertyKey_ProfileLevel, value: profileLevel)
             try set(kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
             try set(kVTCompressionPropertyKey_ExpectedFrameRate, value: fps as CFNumber)
-            // 关键帧节奏由 MirrorSession 每 0.5 秒强制请求（与官方 iOS 抓包、Android 版一致）；
-            // 这里的 1 秒只是兜底，避免两套计时错开导致每秒 3–4 个关键帧
-            try set(kVTCompressionPropertyKey_MaxKeyFrameInterval, value: fps as CFNumber)
-            try set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: 1 as CFNumber)
+            try set(kVTCompressionPropertyKey_MaxKeyFrameInterval, value: (fps * keyframeInterval) as CFNumber)
+            try set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: keyframeInterval as CFNumber)
             // 硬上限等于平均码率时，每秒一次的关键帧会把预算吃光，紧随其后的帧被丢弃，
             // 表现为每秒卡顿一下。留 1.5 倍余量吸收关键帧峰值。
             let byteLimit = max(1, bitrate * 3 / 2 / 8)
@@ -195,6 +198,12 @@ final class H264Encoder {
             infoFlagsOut: &flags
         )
         guard status == noErr else { throw H264EncoderError.encode(status) }
+    }
+
+    // The caller recreates the encoder if either live update is rejected.
+    func updateVideoRate(_ bitrate: Int) throws {
+        try set(kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
+        try set(kVTCompressionPropertyKey_DataRateLimits, value: [bitrate * 3 / 16, 1] as CFArray)
     }
 
     func complete() {

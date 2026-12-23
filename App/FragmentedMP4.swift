@@ -63,7 +63,7 @@ enum FragmentedMP4 {
 
         var mdhd = be32(0) + be32(0) + be32(timescale) + be32(0)
         mdhd.append(be16(0x55c4)); mdhd.append(be16(0))
-        let hdlr = be32(0) + Data("vide".utf8) + Data(count: 12) + Data("CarWithin\0".utf8)
+        let hdlr = be32(0) + Data("vide".utf8) + Data(count: 12) + Data("Opmini screen\0".utf8)
         let vmhd = be16(0) + be16(0) + be16(0) + be16(0)
         let url = fullBox("url ", flags: 1, body: Data())
         let dref = fullBox("dref", body: be32(1) + url)
@@ -122,12 +122,7 @@ enum FragmentedMP4 {
 /// Rolling, video-only HLS for AVPlayer and AirPlay video receivers. Access stays scoped
 /// to the current session URL, and the server owns all mutations on its serial queue.
 final class CarPlayHLS {
-    // Low-live-latency HLS: 1-second segments keep receiver-side buffering short.
-    // A player typically sits ~3 target durations behind live, so 3s -> ~1s here.
-    private static let targetDuration = 1
-    // Discard pending frames only on a real stall, not on ordinary jitter above the
-    // segment target; otherwise short segments could never be flushed at a keyframe.
-    private static let maxPendingDuration = 2
+    private static let targetDuration = 3
     enum Event { case none, ready, keyframeNeeded }
     private struct Segment {
         let number: UInt64
@@ -170,11 +165,7 @@ final class CarPlayHLS {
             segments.append(Segment(number: segmentNumber,
                 duration: Double(pendingDuration) / Double(format.timescale), data: pending))
             segmentNumber += 1
-            // Keep a minimal 3-segment window: a receiver that falls further behind
-            // asks for a segment already evicted, gets 404, and re-syncs to live
-            // instead of buffering seconds of stale picture. 3 is the floor for a
-            // usable sliding playlist (announce needs >= 3 segments).
-            while segments.count > 3 || segments.reduce(0, { $0 + $1.data.count }) > 32 * 1024 * 1024 {
+            while segments.count > 12 || segments.reduce(0, { $0 + $1.data.count }) > 32 * 1024 * 1024 {
                 segments.removeFirst()
             }
             pending = Data(); pendingFrames = 0; pendingDuration = 0
@@ -194,7 +185,7 @@ final class CarPlayHLS {
             sequence &+= 1
             pendingDuration += UInt64(duration)
             decodeTime += UInt64(duration)
-            if pending.count > 8 * 1024 * 1024 || pendingDuration > UInt64(Self.maxPendingDuration) * UInt64(format.timescale) {
+            if pending.count > 8 * 1024 * 1024 || pendingDuration > UInt64(Self.targetDuration) * UInt64(format.timescale) {
                 discardPending()
             }
         }
@@ -203,7 +194,7 @@ final class CarPlayHLS {
             return .ready
         }
         let duration = Double(pendingDuration) / Double(format.timescale)
-        if (duration >= 0.6 || pendingFrames == 0), arrivalUs - requestedAt >= 600_000 {
+        if (duration >= 1 || pendingFrames == 0), arrivalUs - requestedAt >= 1_000_000 {
             requestedAt = arrivalUs
             return .keyframeNeeded
         }

@@ -7,7 +7,7 @@ import Foundation
 /// Uses only a peripheral explicitly selected by the user. No first-device auto pairing.
 final class ThinkerRideBLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     struct Device { let id: UUID; let name: String }
-    private let queue = DispatchQueue(label: "CarWithin.thinker.ble")
+    private let queue = DispatchQueue(label: "Opmini screen.thinker.ble")
     private var central: CBCentralManager!
     private var devices: [UUID: CBPeripheral] = [:]
     private var peripheral: CBPeripheral?

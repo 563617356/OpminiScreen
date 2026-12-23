@@ -8,7 +8,7 @@ enum LocalTLSIdentity {
     /// Internal Keychain label from before the rename; kept so the trusted certificate survives updates.
     private static let certificateLabel = CWL("CarPlays 浏览器 HTTPS")
     private static let rootTag = Data("com.carwithin.browser-https.root".utf8)
-    private static let rootLabel = "CarWithin HTTPS Root"
+    private static let rootLabel = "Opmini screen HTTPS Root"
     private static let addressesKey = "browserHTTPSAddresses.v2"
     private static let expiryKey = "browserHTTPSExpiry.v2"
     private static let validityDays = 397
@@ -141,10 +141,10 @@ enum LocalTLSIdentity {
         let point = try publicKeyPoint(key)
         let issuerPoint = isRoot ? point : try publicKeyPoint(issuerKey)
         let suffix = SHA256.hash(data: issuerPoint).prefix(4).map { String(format: "%02X", $0) }.joined()
-        let issuer = name("CarWithin HTTPS " + suffix)
+        let issuer = name("Opmini screen HTTPS " + suffix)
         let notBefore = Date().addingTimeInterval(-3600)
         let notAfter = Date().addingTimeInterval((isRoot ? 3650 : 397) * 86_400)
-        let tbs = tbsCertificate(publicKey: point, issuer: issuer, subject: isRoot ? issuer : name("CarWithin"),
+        let tbs = tbsCertificate(publicKey: point, issuer: issuer, subject: isRoot ? issuer : name("Opmini screen"),
                                  addresses: addresses, notBefore: notBefore, notAfter: notAfter, isRoot: isRoot)
         var error: Unmanaged<CFError>?
         guard let signature = SecKeyCreateSignature(issuerKey, .ecdsaSignatureMessageX962SHA256, tbs as CFData, &error) as Data? else {
