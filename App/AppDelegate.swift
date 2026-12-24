@@ -3,7 +3,7 @@ import UIKit
 import AppIntents
 
 @available(iOS 16.0, *)
-struct OpenOpmini screenIntent: AppIntent {
+struct OpenCarWithinIntent: AppIntent {
     static let title: LocalizedStringResource = "打开 Opmini screen"
     static let openAppWhenRun = true
 
@@ -38,7 +38,7 @@ struct StopCarPlayIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
-struct Opmini screenShortcuts: AppShortcutsProvider {
+struct CarWithinShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartLocalCarPlayIntent(), phrases: [
             "\(.applicationName) 启动本机 CarPlay"

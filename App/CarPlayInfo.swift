@@ -55,7 +55,7 @@ enum CarPlayInfo {
             hidDevice(HID.telephony, name: CWL("Opmini screen 电话键"), descriptor: telephonyDescriptor)
         ]
         var info: [String: Any] = ["sourceVersion": "509.11", "features": NSNumber(value: features(audio: config.audioEnabled)), "statusFlags": 4,
-            "model": "Opmini screen1,1", "manufacturer": "Opmini screen", "deviceID": config.deviceID,
+            "model": "OpminiScreen1,1", "manufacturer": "Opmini screen", "deviceID": config.deviceID,
             "bluetoothIDs": [config.deviceID], "name": config.name, "rightHandDrive": config.rightHandDrive,
             "keepAliveLowPower": false, "keepAliveSendStatsAsBody": false, "modes": modes,
             "extendedFeatures": ["vocoderInfo", "enhancedRequestCarUI"],

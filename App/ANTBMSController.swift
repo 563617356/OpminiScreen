@@ -568,7 +568,7 @@ final class ANTBMSController: NSObject {
 
     private func shareReport(_ data: Data, name: String) {
         do {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Opmini screenReports", isDirectory: true)
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("OpminiScreenReports", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let file = directory.appendingPathComponent(name)
             try data.write(to: file, options: .atomic)

@@ -81,7 +81,7 @@ struct SupporterDirectory: Codable {
             Contributor(name: "Yont502", contribution: "极核 AE3／AE3i 五寸档位与协议验证", category: "code", github: "Yont502"),
             Contributor(name: "zhanxin-xu", contribution: "Android 凯越 450RR 曼岛一代、亿连蓝牙和高德完整地图适配", category: "code", github: "zhanxin-xu"),
             Contributor(name: "lzmdps", contribution: "Android OPPO Car+ 的高德完整地图适配", category: "code", github: "lzmdps"),
-            Contributor(name: "zzw757026112-oss", contribution: "Opmini screenPro 的 iOS 16 启动时序修复参考", category: "research", github: "zzw757026112-oss")
+            Contributor(name: "zzw757026112-oss", contribution: "Opmini screen Pro 的 iOS 16 启动时序修复参考", category: "research", github: "zzw757026112-oss")
         ]
         return bundled + contributors.filter { person in
             !bundled.contains { $0.name == person.name || (person.github != nil && $0.github == person.github) }

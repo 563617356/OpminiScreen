@@ -21,9 +21,9 @@ import Foundation
 enum BrowserReceiverPage {
     /// Sent with hello/format. An open page from an older app build reloads itself,
     /// because its in-page reconnect would otherwise keep running the old script.
-    static var version: String { "1.0.5-" + (Opmini screenLanguage.isEnglish ? "en" : "zh") }
+    static var version: String { "1.0.5-" + (CarWithinLanguage.isEnglish ? "en" : "zh") }
     static var html: Data {
-        if Opmini screenLanguage.isEnglish,
+        if CarWithinLanguage.isEnglish,
            let url = Bundle.main.url(forResource: "Receiver.en", withExtension: "html"),
            let page = try? String(contentsOf: url, encoding: .utf8) {
             return Data(page.replacingOccurrences(of: "\\#(version)", with: version).utf8)

@@ -56,7 +56,7 @@ struct IOSUpdateMetadata: Codable, Sendable {
     let notes: String
     var notesEn: String? = nil
 
-    func localizedNotes(english: Bool = Opmini screenLanguage.isEnglish) -> String {
+    func localizedNotes(english: Bool = CarWithinLanguage.isEnglish) -> String {
         guard english, let translated = notesEn?.trimmingCharacters(in: .whitespacesAndNewlines),
               !translated.isEmpty else { return notes }
         return translated
