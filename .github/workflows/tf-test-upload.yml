@@ -35,8 +35,8 @@ permissions:
 
 jobs:
   build-upload:
-    runs-on: macos-latest
-    timeout-minutes: 45
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
